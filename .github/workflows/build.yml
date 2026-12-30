@@ -1,0 +1,23 @@
+name: Build NoSpatialAudio.dylib
+on:
+  workflow_dispatch:
+  push:
+    paths: ["NoSpatialAudio.m", ".github/workflows/build.yml"]
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile arm64 dylib
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          clang -arch arm64 -isysroot "$SDK" -miphoneos-version-min=15.0 \
+            -dynamiclib -framework Foundation -framework AVFoundation \
+            -install_name @rpath/NoSpatialAudio.dylib \
+            -o NoSpatialAudio.dylib NoSpatialAudio.m
+          file NoSpatialAudio.dylib
+          codesign -f -s - NoSpatialAudio.dylib || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NoSpatialAudio
+          path: NoSpatialAudio.dylib
