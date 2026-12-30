@@ -5,7 +5,7 @@ on:
     paths: ["NoSpatialAudio.m", ".github/workflows/build.yml"]
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Compile arm64 dylib
