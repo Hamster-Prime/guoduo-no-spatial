@@ -1,5 +1,4 @@
 // NoSpatialAudio.dylib — force opt-out of system spatial audio in the host app.
-// Hooks AVPlayerItem / AVPlayer / AVAudioSession so AirPods output stays plain stereo.
 #import <Foundation/Foundation.h>
 #import <AVFoundation/AVFoundation.h>
 #import <objc/runtime.h>
@@ -14,26 +13,18 @@ static void swizzle(Class cls, SEL orig, SEL repl) {
 @end
 @implementation AVPlayerItem (NoSpatial)
 - (void)ns_setAllowedAudioSpatializationFormats:(AVAudioSpatializationFormats)f {
-    [self ns_setAllowedAudioSpatializationFormats:0]; // none
+    [self ns_setAllowedAudioSpatializationFormats:0];
 }
 - (void)ns_setAudioSpatializationAllowed:(BOOL)allowed {
     [self ns_setAudioSpatializationAllowed:NO];
 }
 @end
 
-@interface AVPlayer (NoSpatial)
+@interface AVSampleBufferAudioRenderer (NoSpatial)
 @end
-@implementation AVPlayer (NoSpatial)
-- (void)ns_setIntendedSpatialAudioExperience:(AVAudioSessionSpatialAudioExperience)e {
-    [self ns_setIntendedSpatialAudioExperience:AVAudioSessionSpatialAudioExperienceBypassed];
-}
-@end
-
-@interface AVAudioSession (NoSpatial)
-@end
-@implementation AVAudioSession (NoSpatial)
-- (BOOL)ns_setIntendedSpatialAudioExperience:(AVAudioSessionSpatialAudioExperience)e error:(NSError **)err {
-    return [self ns_setIntendedSpatialAudioExperience:AVAudioSessionSpatialAudioExperienceBypassed error:err];
+@implementation AVSampleBufferAudioRenderer (NoSpatial)
+- (void)ns_setAllowedAudioSpatializationFormats:(AVAudioSpatializationFormats)f {
+    [self ns_setAllowedAudioSpatializationFormats:0];
 }
 @end
 
@@ -46,21 +37,9 @@ static void NoSpatialInit(void) {
         swizzle([AVPlayerItem class],
                 @selector(setAudioSpatializationAllowed:),
                 @selector(ns_setAudioSpatializationAllowed:));
-        if ([AVPlayer instancesRespondToSelector:@selector(setIntendedSpatialAudioExperience:)]) {
-            swizzle([AVPlayer class],
-                    @selector(setIntendedSpatialAudioExperience:),
-                    @selector(ns_setIntendedSpatialAudioExperience:));
-        }
-        if ([AVAudioSession instancesRespondToSelector:@selector(setIntendedSpatialAudioExperience:error:)]) {
-            swizzle([AVAudioSession class],
-                    @selector(setIntendedSpatialAudioExperience:error:),
-                    @selector(ns_setIntendedSpatialAudioExperience:error:));
-        }
-        // Apply to the shared session right away.
-        NSError *err = nil;
-        [[AVAudioSession sharedInstance]
-            setIntendedSpatialAudioExperience:AVAudioSessionSpatialAudioExperienceBypassed
-                                        error:&err];
-        NSLog(@"[NoSpatialAudio] loaded, spatial audio bypassed");
+        swizzle([AVSampleBufferAudioRenderer class],
+                @selector(setAllowedAudioSpatializationFormats:),
+                @selector(ns_setAllowedAudioSpatializationFormats:));
+        NSLog(@"[NoSpatialAudio] loaded, spatialization formats forced to none");
     }
 }
